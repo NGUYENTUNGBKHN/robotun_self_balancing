@@ -1,6 +1,6 @@
 /*
 ****************************************************************************************************************
- * @file       accelero_gyro.c
+ * @file       IMU.c
  * @brief      Complementary and Kalman Filter implementation for MPU6500
  * @date       2026/10/29
  * @author     [Gentantun] (nguyenthanhtung8196@gmail.com)
@@ -15,7 +15,7 @@
 #include <math.h>
 #include "common.h"
 #include <string.h>
-#include "accelero_gyro.h"
+#include "IMU.h"
 #include "stm32f1xx_hal.h"
 #include "tx_api.h"
 

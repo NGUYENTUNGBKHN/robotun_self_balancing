@@ -1,6 +1,6 @@
 /*
 ****************************************************************************************************************
- * @file       accelero_gyro.h
+ * @file       IMU.h
  * @brief      Complementary and Kalman Filter interface for MPU6500
  * @date       2026/10/29
  * @author     [Gentantun] (nguyenthanhtung8196@gmail.com)

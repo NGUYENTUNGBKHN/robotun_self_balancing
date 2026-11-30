@@ -250,7 +250,8 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
 
     /* Verify WHO_AM_I register (0x70 for MPU6500) */
     status = (HAL_StatusTypeDef)MPU6500_WhoAmI(self, &who_am_i);
-    if (status != HAL_OK || who_am_i != MPU6500_WHO_AM_I_VAL)
+    TRACE_INFO("status = %d , who_am_i = 0x%x\n",status, who_am_i);
+    if (status != HAL_OK || (who_am_i != MPU6500_WHO_AM_I_VAL && who_am_i != MPU6050_WHO_AM_I_VAL) )
     {
         return ACE_ERROR;
     }
@@ -279,7 +280,7 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
     }
 
     /* Configure Gyro/Temp DLPF - DLPF_CFG = 2 (Bandwidth 92Hz, Delay 3.9ms) */
-    status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_CONFIG, 0x02U);
+    status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_CONFIG, 0x03U);
     if (status != HAL_OK)
     {
         return ACE_ERROR;

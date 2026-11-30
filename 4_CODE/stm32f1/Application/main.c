@@ -21,7 +21,7 @@
 #include "main.h"
 #include "tx_api.h"
 #include "debug_uart.h"
-#include "accelero_gyro.h"
+#include "IMU.h"
 #include "encoder.h"
 #include "motor.h"
 #include "pid.h"
@@ -57,17 +57,11 @@
 #define TARGET_VELOCITY_LIMIT_RPM   60.0f   /* Position loop output (wheel speed): +/- 60 RPM */
 #define TARGET_PITCH_LIMIT_DEG      5.0f    /* Velocity loop output (balance target): +/- 5 degrees */
 
-/* Motor output & deadzone compensation (continuous, no jump around 0)
- *   |out| in [0 .. RAMP]     -> [0 .. DZ_EFF]
- *   |out| in [RAMP .. LIMIT] -> [DZ_EFF .. LIMIT]
- */
 #define PID_OUTPUT_LIMIT        1000.0f
-#define MOTOR_DEADZONE_EFF      170.0f      /* ~60% of measured 280, tune on the real robot */
-#define MOTOR_DEADZONE_RAMP     100.0f
 
 /* Balance loop (Fastest - 200Hz) */
-#define PID_BALANCE_KP          300.0f
-#define PID_BALANCE_KI          0.0f
+#define PID_BALANCE_KP          200.0f
+#define PID_BALANCE_KI          0.01f
 #define PID_BALANCE_KD          0.5f
 
 /* Velocity loop (50Hz): Gently regulates wheel speed to stay in place */
@@ -87,14 +81,14 @@ typedef struct __attribute__((packed)) USB_PACKAGE_S
 {
     uint8_t header;
     uint8_t length;
-    int16_t accel[3];          /* Ax, Ay, Az scaled by 1000 */
-    int16_t gyro[3];           /* Gx, Gy, Gz scaled by 100 deg/s */
-    int16_t pitch_x100;        /* Kalman pitch * 100 */
-    int16_t target_x100;       /* Balance target angle * 100 */
-    int16_t left_rpm_x100;     /* Left wheel RPM * 100 */
-    int16_t right_rpm_x100;    /* Right wheel RPM * 100 */
-    int16_t position_x10;      /* Average wheel position * 10 */
-    int16_t motor_output;      /* Motor PWM command */
+    int16_t accel[3];           /* Ax, Ay, Az scaled by 1000 */
+    int16_t gyro[3];            /* Gx, Gy, Gz scaled by 100 deg/s */
+    int16_t pitch;              /* Kalman pitch */
+    int16_t target;             /* Balance target angle */
+    int16_t left_rpm;           /* Left wheel RPM */
+    int16_t right_rpm;          /* Right wheel RPM */
+    int16_t position;           /* Average wheel position */
+    int16_t motor_output;       /* Motor PWM command */
     uint8_t end;
 } usb_package_t;
 
@@ -171,33 +165,6 @@ static inline int16_t sat_i16(float v)
     return (int16_t)v;
 }
 
-/**
- * @brief  Continuous deadzone compensation (no step around 0).
- * @param  out  PID output in [-PID_OUTPUT_LIMIT, +PID_OUTPUT_LIMIT]
- * @return Motor command with static-friction offset applied.
- */
-static int16_t Balance_CompensateDeadzone(float out)
-{
-    float mag = (out < 0.0f) ? -out : out;
-    float res;
-
-    if (mag >= PID_OUTPUT_LIMIT)
-    {
-        res = PID_OUTPUT_LIMIT;
-    }
-    else if (mag < MOTOR_DEADZONE_RAMP)
-    {
-        res = mag * (MOTOR_DEADZONE_EFF / MOTOR_DEADZONE_RAMP);
-    }
-    else
-    {
-        res = MOTOR_DEADZONE_EFF +
-              (mag - MOTOR_DEADZONE_RAMP) *
-              ((PID_OUTPUT_LIMIT - MOTOR_DEADZONE_EFF) /
-               (PID_OUTPUT_LIMIT - MOTOR_DEADZONE_RAMP));
-    }
-    return (int16_t)((out < 0.0f) ? -res : res);
-}
 
 /**
  * @brief  Reset all controller state.
@@ -383,14 +350,13 @@ void TIM4_IRQHandler(void)
                                                  CONTROL_LOOP_DT_SEC);
 
                 /* Compensate motor static deadzone (continuous) */
-                g_motor_output = Balance_CompensateDeadzone(output);
+                g_motor_output = output;
                 Motor_SetSpeed(g_motor_output, g_motor_output);
             }
         }
 
         /* ---- Telemetry 50Hz: only pack data here, transmit from thread_0 ---- */
-        g_telemetry_counter++;
-        if ((g_telemetry_counter % 4U) == 0U)
+        if (hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED)
         {
             robot_data.header = 0xFC;
             robot_data.length = 24U;  /* 12 int16_t values */
@@ -402,17 +368,16 @@ void TIM4_IRQHandler(void)
             robot_data.gyro[1]  = sat_i16(imu.gy * 100.0f);
             robot_data.gyro[2]  = sat_i16(imu.gz * 100.0f);
 
-            robot_data.pitch_x100     = sat_i16(imu.kalman_pitch * 100.0f);
-            robot_data.target_x100    = sat_i16(g_balance_target * 100.0f);
-            robot_data.left_rpm_x100  = sat_i16(Encoder_Left_GetRPM()  * 100.0f);
-            robot_data.right_rpm_x100 = sat_i16(Encoder_Right_GetRPM() * 100.0f);
-            robot_data.position_x10   = sat_i16(((Encoder_Left_GetAngleDeg() +
+            robot_data.pitch     = sat_i16(imu.comp_pitch * 100.0f);
+            robot_data.target    = sat_i16(g_balance_target * 100.0f);
+            robot_data.left_rpm  = sat_i16(Encoder_Left_GetRPM()  * 100.0f);
+            robot_data.right_rpm = sat_i16(Encoder_Right_GetRPM() * 100.0f);
+            robot_data.position   = sat_i16(((Encoder_Left_GetAngleDeg() +
                                                   Encoder_Right_GetAngleDeg()) * 0.5f) * 10.0f);
             robot_data.motor_output   = g_motor_output;
 
             robot_data.end = 0xFF;
-
-            g_telemetry_pending = 1U;
+            CDC_Transmit_FS((uint8_t *)&robot_data, (uint16_t)(robot_data.length + 3U));
         }
     }
 }
@@ -511,8 +476,6 @@ void tx_application_define(void *first_unused_memory)
  */
 static void thread_0_entry(ULONG thread_input)
 {
-    TX_INTERRUPT_SAVE_AREA
-    usb_package_t pkt;
 
     (void)thread_input;
 
@@ -521,16 +484,16 @@ static void thread_0_entry(ULONG thread_input)
 
     while (1)
     {
-        if (g_telemetry_pending && hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED)
-        {
-            /* Copy snapshot atomically so the ISR cannot overwrite it mid-copy */
-            TX_DISABLE
-            pkt = robot_data;
-            g_telemetry_pending = 0U;
-            TX_RESTORE
+        // if (g_telemetry_pending && hUsbDeviceFS.dev_state == USBD_STATE_CONFIGURED)
+        // {
+        //     /* Copy snapshot atomically so the ISR cannot overwrite it mid-copy */
+        //     TX_DISABLE
+        //     pkt = robot_data;
+        //     g_telemetry_pending = 0U;
+        //     TX_RESTORE
 
-            (void)CDC_Transmit_FS((uint8_t *)&pkt, (uint16_t)(pkt.length + 3U));
-        }
+        //     (void)CDC_Transmit_FS((uint8_t *)&pkt, (uint16_t)(pkt.length + 3U));
+        // }
 
         tx_thread_sleep(1U);
     }
