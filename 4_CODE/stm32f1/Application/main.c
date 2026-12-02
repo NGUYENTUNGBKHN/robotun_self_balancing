@@ -27,6 +27,7 @@
 #include "pid.h"
 #include "usb_device.h"
 #include "usbd_cdc_if.h"
+#include "nrf24l01.h"
 /***************************************************************************************************************
 **                                          INTERNAL MACRO DEFINITIONS
 ***************************************************************************************************************/
@@ -60,9 +61,9 @@
 #define PID_OUTPUT_LIMIT        1000.0f
 
 /* Balance loop (Fastest - 200Hz) */
-#define PID_BALANCE_KP          200.0f
-#define PID_BALANCE_KI          0.01f
-#define PID_BALANCE_KD          0.5f
+#define PID_BALANCE_KP          70.0f
+#define PID_BALANCE_KI          0.0f
+#define PID_BALANCE_KD          0.0f
 
 /* Velocity loop (50Hz): Gently regulates wheel speed to stay in place */
 #define PID_VELOCITY_KP         0.0f
@@ -73,6 +74,9 @@
 #define PID_POSITION_KP         0.0f
 #define PID_POSITION_KI         0.0f
 #define PID_POSITION_KD         0.0f
+
+#define MOTOR_DEADZONE   290.0f   
+#define MOTOR_ZERO_EPS   5.0f  
 
 /***************************************************************************************************************
 **                                             INTERNAL TYPE DEFINITIONS
@@ -91,6 +95,22 @@ typedef struct __attribute__((packed)) USB_PACKAGE_S
     int16_t motor_output;       /* Motor PWM command */
     uint8_t end;
 } usb_package_t;
+
+/* NRF24L01 Remote Control packet (8 bytes) */
+typedef struct __attribute__((packed))
+{
+    int16_t joy_speed;          /* Speed command: -1000 (reverse) to +1000 (forward) */
+    int16_t joy_steer;          /* Steer command: -1000 (left) to +1000 (right) */
+    uint8_t btn_stop;           /* Emergency stop button (1=Stop, 0=Run) */
+    uint8_t reserved[3];        /* Padding / Future use */
+} nrf_remote_cmd_t;
+
+/* NRF24L01 Sensor Angle Telemetry packet (8 bytes) */
+typedef struct __attribute__((packed))
+{
+    float pitch;                /* Kalman Pitch angle (degrees) */
+    float gyro_y;               /* Gyro Y rate (deg/s) */
+} nrf_telemetry_t;
 
 /***************************************************************************************************************
 **                                        INTERNAL VARIABLE DEFINITIONS
@@ -124,6 +144,11 @@ static uint8_t          g_telemetry_counter = 0U;    /* 50Hz USB telemetry decim
 static volatile uint8_t g_fallen            = 1U;
 static uint16_t         g_rearm_counter     = 0U;
 static volatile uint8_t g_telemetry_pending = 0U;
+
+/* NRF24L01 remote control state */
+static const uint8_t    s_nrf_pipe_addr[5]  = "ROB01";
+static nrf_remote_cmd_t g_rc_cmd            = {0};
+static volatile uint32_t g_last_rc_tick     = 0U;
 
 /***************************************************************************************************************
 **                                         INTERNAL FUNCTION PROTOTYPES
@@ -165,6 +190,22 @@ static inline int16_t sat_i16(float v)
     return (int16_t)v;
 }
 
+static float Motor_CompensateDeadzone(float u)
+{
+    if (u > MOTOR_ZERO_EPS)
+    {
+        u = MOTOR_DEADZONE + u * ((PID_OUTPUT_LIMIT - MOTOR_DEADZONE) / PID_OUTPUT_LIMIT);
+    }
+    else if (u < -MOTOR_ZERO_EPS)
+    {
+        u = -MOTOR_DEADZONE + u * ((PID_OUTPUT_LIMIT - MOTOR_DEADZONE) / PID_OUTPUT_LIMIT);
+    }
+    else
+    {
+        u = 0.0f;
+    }
+    return u;
+}
 
 /**
  * @brief  Reset all controller state.
@@ -253,7 +294,26 @@ static void Robot_Setup(void)
     PID_Init(&pid_position, PID_POSITION_KP, PID_POSITION_KI, PID_POSITION_KD,
              10.0f, -TARGET_VELOCITY_LIMIT_RPM, TARGET_VELOCITY_LIMIT_RPM);
 
-    /* 7. Initialize TIM4 for 200Hz control loop */
+    /* 7. Initialize NRF24L01+ 2.4GHz Transceiver */
+    TRACE_INFO("Initializing NRF24L01+ (SPI1: PA4..PA7, CE: PB8, IRQ: PB9)...\n");
+    if (NRF24L01_Init() == ACE_SUCCESS)
+    {
+        NRF24L01_SetRFChannel(76);
+        NRF24L01_SetDataRate(NRF24_DATARATE_1MBPS);
+        NRF24L01_SetTxPower(NRF24_TXPOWER_MAX_0DBM);
+        NRF24L01_EnableDynamicPayloads(true);
+        NRF24L01_SetPayloadSize(sizeof(nrf_remote_cmd_t));
+        NRF24L01_OpenReadingPipe(NRF24_PIPE_1, s_nrf_pipe_addr);
+        NRF24L01_OpenWritingPipe(s_nrf_pipe_addr);
+        NRF24L01_StartListening();
+        TRACE_INFO("NRF24L01+ initialized and listening on channel 76.\n");
+    }
+    else
+    {
+        TRACE_INFO("NRF24L01+ init failed or module not responding!\n");
+    }
+
+    /* 8. Initialize TIM4 for 200Hz control loop */
     Robot_Timer4_Init();
 
     /* Start TIM4 Base Interrupt */
@@ -346,11 +406,12 @@ void TIM4_IRQHandler(void)
                 float output = PID_BalanceUpdate(&pid_balance,
                                                  pitch,
                                                  balance_target,
-                                                 imu.gy,
+                                                 imu.kf_pitch.rate,
                                                  CONTROL_LOOP_DT_SEC);
 
                 /* Compensate motor static deadzone (continuous) */
-                g_motor_output = output;
+                float cmd = Motor_CompensateDeadzone(output);
+                g_motor_output = sat_i16(cmd);
                 Motor_SetSpeed(g_motor_output, g_motor_output);
             }
         }
@@ -494,6 +555,49 @@ static void thread_0_entry(ULONG thread_input)
 
         //     (void)CDC_Transmit_FS((uint8_t *)&pkt, (uint16_t)(pkt.length + 3U));
         // }
+
+        /* 1. Periodic sensor angle transmission via NRF24L01 (every 100ms = 10Hz) */
+        static uint32_t s_last_nrf_tx = 0U;
+        if ((HAL_GetTick() - s_last_nrf_tx) >= 100U)
+        {
+            s_last_nrf_tx = HAL_GetTick();
+
+            nrf_telemetry_t telem;
+            telem.pitch  = imu.kalman_pitch;
+            telem.gyro_y = imu.gy;
+
+            /* Send sensor pitch angle and gyro rate without blocking */
+            if (NRF24L01_WriteNoAck(&telem, sizeof(telem)) == ACE_SUCCESS)
+            {
+                // TRACE_INFO("[NRF24 TX] Sent Pitch: %.2f deg | GyroY: %.2f deg/s\r\n", telem.pitch, telem.gyro_y);
+            }
+        }
+
+        /* 2. Check NRF24L01 for incoming packets and log out */
+        uint8_t pipe = 0;
+        if (NRF24L01_Available(&pipe))
+        {
+            uint8_t rx_buf[32] = {0};
+            uint8_t rx_len = NRF24L01_GetDynamicPayloadSize();
+            if (rx_len == 0U || rx_len > 32U)
+            {
+                rx_len = sizeof(nrf_remote_cmd_t);
+            }
+
+            if (NRF24L01_Read(rx_buf, rx_len) == ACE_SUCCESS)
+            {
+                if (rx_len == sizeof(nrf_remote_cmd_t))
+                {
+                    nrf_remote_cmd_t *cmd = (nrf_remote_cmd_t *)rx_buf;
+                    // TRACE_INFO("[NRF24 RX] Pipe %d -> Speed: %d, Steer: %d, Stop: %d\r\n",
+                    //            pipe, cmd->joy_speed, cmd->joy_steer, cmd->btn_stop);
+                }
+                else
+                {
+                    TRACE_INFO("[NRF24 RX] Pipe %d -> Received %d bytes\r\n", pipe, rx_len);
+                }
+            }
+        }
 
         tx_thread_sleep(1U);
     }

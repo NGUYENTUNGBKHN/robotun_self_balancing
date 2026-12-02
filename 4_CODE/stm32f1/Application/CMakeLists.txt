@@ -10,7 +10,8 @@ file(GLOB APP_ASM_s_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/*.s")   # lowercase 
 file(GLOB APP_MILD_C_SRC       "${CMAKE_SOURCE_DIR}/Middleware/Acc_Gyro/*.c"
                                "${CMAKE_SOURCE_DIR}/Middleware/Encoder/*.c"
                                "${CMAKE_SOURCE_DIR}/Middleware/Motor/*.c"
-                               "${CMAKE_SOURCE_DIR}/Middleware/PID/*.c")
+                               "${CMAKE_SOURCE_DIR}/Middleware/PID/*.c"
+                               "${CMAKE_SOURCE_DIR}/Middleware/NRF24L01/*.c")
 
 # Middleware USB sources
 file(GLOB USB_APP_SRC      "${CMAKE_SOURCE_DIR}/Middleware/USB/Device/App/*.c")
@@ -41,6 +42,7 @@ target_include_directories(app PRIVATE
     ${CMAKE_SOURCE_DIR}/Middleware/Encoder
     ${CMAKE_SOURCE_DIR}/Middleware/Motor
     ${CMAKE_SOURCE_DIR}/Middleware/PID
+    ${CMAKE_SOURCE_DIR}/Middleware/NRF24L01
     ${CMAKE_SOURCE_DIR}/Middleware/USB/Device/App
     ${CMAKE_SOURCE_DIR}/Middleware/USB/Device/Target
     ${CMAKE_SOURCE_DIR}/Middleware/USB/ST/Class/CDC/Inc

@@ -65,13 +65,6 @@ extern "C"
  */
 void Motor_Init(void);
 
-/**
- * @brief  Compensate deadzone for motor PWM command
- * @param  speed: Raw speed command (-1000 to +1000)
- * @param  deadzone: Minimum PWM threshold to overcome static friction (e.g. 100 to 200)
- * @return Compensated PWM command clamped to [-1000, 1000]
- */
-int16_t Motor_CompensateDeadzone(int16_t speed, int16_t deadzone);
 
 /**
  * @brief  Set Left motor speed and direction
