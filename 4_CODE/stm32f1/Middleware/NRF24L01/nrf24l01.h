@@ -229,13 +229,13 @@ struct NRF24L01_DRIVER_S
 /**
  * @brief  Initialize SPI1 and GPIO pins for NRF24L01+ and apply default configuration.
  *         Default: Channel 76, 1Mbps, 0dBm, 16-bit CRC, Auto-ACK enabled, 5-byte address.
- * @return ACE_SUCCESS if hardware and SPI initialized, ACE_ERROR otherwise.
+ * @return ROBO_SUCCESS if hardware and SPI initialized, ROBO_ERROR otherwise.
  */
 code_status_t NRF24L01_Init(void);
 
 /**
  * @brief  Verify SPI communication with NRF24L01+ by writing and verifying test data to TX_ADDR.
- * @return ACE_SUCCESS if module responds correctly, ACE_ERROR if not detected.
+ * @return ROBO_SUCCESS if module responds correctly, ROBO_ERROR if not detected.
  */
 code_status_t NRF24L01_CheckConnection(void);
 
@@ -352,7 +352,7 @@ uint8_t NRF24L01_GetDynamicPayloadSize(void);
  * @brief  Read received payload from RX FIFO.
  * @param  buf: Destination buffer.
  * @param  len: Number of bytes to read.
- * @return ACE_SUCCESS if read successfully, ACE_ERROR otherwise.
+ * @return ROBO_SUCCESS if read successfully, ROBO_ERROR otherwise.
  */
 code_status_t NRF24L01_Read(void *buf, uint8_t len);
 
@@ -360,7 +360,7 @@ code_status_t NRF24L01_Read(void *buf, uint8_t len);
  * @brief  Transmit payload (blocking mode, waits for TX_DS or MAX_RT).
  * @param  buf: Data buffer to transmit.
  * @param  len: Number of bytes to transmit (max 32).
- * @return ACE_SUCCESS if acknowledged/sent, ACE_ERROR on timeout or MAX_RT failure.
+ * @return ROBO_SUCCESS if acknowledged/sent, ROBO_ERROR on timeout or MAX_RT failure.
  */
 code_status_t NRF24L01_Write(const void *buf, uint8_t len);
 
@@ -368,7 +368,7 @@ code_status_t NRF24L01_Write(const void *buf, uint8_t len);
  * @brief  Transmit payload without requesting Auto-ACK.
  * @param  buf: Data buffer to transmit.
  * @param  len: Number of bytes to transmit (max 32).
- * @return ACE_SUCCESS if transmitted, ACE_ERROR on error.
+ * @return ROBO_SUCCESS if transmitted, ROBO_ERROR on error.
  */
 code_status_t NRF24L01_WriteNoAck(const void *buf, uint8_t len);
 

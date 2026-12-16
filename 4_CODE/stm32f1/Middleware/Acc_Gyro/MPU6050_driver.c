@@ -65,9 +65,9 @@ static code_status_t MPU6050_I2C_Init(I2C_HandleTypeDef *hi2c)
 
     if (HAL_I2C_Init(hi2c) != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -108,9 +108,9 @@ code_status_t MPU6050_WriteReg(MPU6050_driver_t *self, uint8_t reg, uint8_t data
     if (HAL_I2C_Mem_Write(self->handle, MPU6050_I2C_ADDR, reg, I2C_MEMADD_SIZE_8BIT,
                           &data, 1, MPU6050_I2C_TIMEOUT_MS) != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -130,9 +130,9 @@ code_status_t MPU6050_ReadRegs(MPU6050_driver_t *self, uint8_t reg, uint8_t *dat
     if (HAL_I2C_Mem_Read(self->handle, MPU6050_I2C_ADDR, reg, I2C_MEMADD_SIZE_8BIT,
                          data, len, MPU6050_I2C_TIMEOUT_MS) != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -171,56 +171,56 @@ code_status_t MPU6050_Init(MPU6050_driver_t *self)
 
     /* Initialize GPIO and I2C peripheral */
     MPU6050_I2C_Config_Pin();
-    if (MPU6050_I2C_Init(self->handle) != ACE_SUCCESS)
+    if (MPU6050_I2C_Init(self->handle) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Wait for sensor to power up */
     HAL_Delay(100);
 
     /* Verify WHO_AM_I register (0x68 for MPU6050) */
-    if (MPU6050_WhoAmI(self, &who_am_i) != ACE_SUCCESS)
+    if (MPU6050_WhoAmI(self, &who_am_i) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     TRACE_INFO("who_am_i = %x\n", who_am_i);
     if ((who_am_i != MPU6050_WHO_AM_I_VAL) && (who_am_i != MPU6050_WHO_AM_I_VAL_FAKE))
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     TRACE_INFO("pass\n");
     /* Reset device to ensure clean state (reset value of PWR_MGMT_1 = sleep) */
-    if (MPU6050_WriteReg(self, MPU6050_PWR_MGMT_1, MPU6050_PWR1_DEVICE_RESET) != ACE_SUCCESS)
+    if (MPU6050_WriteReg(self, MPU6050_PWR_MGMT_1, MPU6050_PWR1_DEVICE_RESET) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     HAL_Delay(100);
 
     /* Reset analog/digital signal paths */
-    if (MPU6050_WriteReg(self, MPU6050_SIGNAL_PATH_RESET, 0x07U) != ACE_SUCCESS)
+    if (MPU6050_WriteReg(self, MPU6050_SIGNAL_PATH_RESET, 0x07U) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     HAL_Delay(100);
 
     /* Wake up, clock source = PLL with X-axis gyro reference */
-    if (MPU6050_WriteReg(self, MPU6050_PWR_MGMT_1, MPU6050_PWR1_CLKSEL_PLL_XGYRO) != ACE_SUCCESS)
+    if (MPU6050_WriteReg(self, MPU6050_PWR_MGMT_1, MPU6050_PWR1_CLKSEL_PLL_XGYRO) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     HAL_Delay(10);
 
     /* Sample rate, DLPF, gyro/accel full scale */
     for (i = 0; i < (sizeof(s_cfg) / sizeof(s_cfg[0])); i++)
     {
-        if (MPU6050_WriteReg(self, s_cfg[i].reg, s_cfg[i].val) != ACE_SUCCESS)
+        if (MPU6050_WriteReg(self, s_cfg[i].reg, s_cfg[i].val) != ROBO_SUCCESS)
         {
-            return ACE_ERROR;
+            return ROBO_ERROR;
         }
     }
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -234,9 +234,9 @@ code_status_t MPU6050_ReadRaw(MPU6050_driver_t *self, MPU6050_raw_t *raw)
 {
     uint8_t buf[MPU6050_BURST_LEN];
 
-    if (MPU6050_ReadRegs(self, MPU6050_ACCEL_XOUT_H_REG, buf, MPU6050_BURST_LEN) != ACE_SUCCESS)
+    if (MPU6050_ReadRegs(self, MPU6050_ACCEL_XOUT_H_REG, buf, MPU6050_BURST_LEN) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Big-endian parse */
@@ -248,7 +248,7 @@ code_status_t MPU6050_ReadRaw(MPU6050_driver_t *self, MPU6050_raw_t *raw)
     raw->gyro[1]  = (int16_t)(((uint16_t)buf[10] << 8) | buf[11]);
     raw->gyro[2]  = (int16_t)(((uint16_t)buf[12] << 8) | buf[13]);
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -263,9 +263,9 @@ code_status_t MPU6050_ReadRawData(MPU6050_driver_t *self, int16_t *accel, int16_
 {
     MPU6050_raw_t raw;
 
-    if (MPU6050_ReadRaw(self, &raw) != ACE_SUCCESS)
+    if (MPU6050_ReadRaw(self, &raw) != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     for (uint32_t i = 0; i < 3; i++)
@@ -273,7 +273,7 @@ code_status_t MPU6050_ReadRawData(MPU6050_driver_t *self, int16_t *accel, int16_
         accel[i] = raw.accel[i];
         gyro[i]  = raw.gyro[i];
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*

@@ -73,9 +73,9 @@ static code_status_t MPU6500_I2C_Init(I2C_HandleTypeDef *hi2c)
     /* Initialize I2C1  */
     if (HAL_I2C_Init(hi2c) != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -124,8 +124,8 @@ static void MPU6500_I2C_Config_Pin()
  * @param      reg      : Register address
  * @param      data     : Data to write
  * @return     code_status_t
- *             ACE_ERROR : Error
- *             ACE_SUCCESS : Success
+ *             ROBO_ERROR : Error
+ *             ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_WriteReg(MPU6500_driver_t *self, uint8_t reg, uint8_t data)
@@ -138,10 +138,10 @@ code_status_t MPU6500_WriteReg(MPU6500_driver_t *self, uint8_t reg, uint8_t data
     if (status != HAL_OK)
     {
         /* Return error */
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     /* Return success */
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -152,8 +152,8 @@ code_status_t MPU6500_WriteReg(MPU6500_driver_t *self, uint8_t reg, uint8_t data
  * @param      reg     : Register address to read from
  * @param      data    : Pointer to store read data
  * @return     code_status_t
- *              ACE_ERROR : Error    
- *              ACE_SUCCESS : Success
+ *              ROBO_ERROR : Error    
+ *              ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_ReadReg(MPU6500_driver_t *self, uint8_t reg, uint8_t *data)
@@ -164,16 +164,16 @@ code_status_t MPU6500_ReadReg(MPU6500_driver_t *self, uint8_t reg, uint8_t *data
     status = HAL_I2C_Master_Transmit(self->handle, MPU6500_I2C_ADDR, &reg, 1, MPU6500_I2C_TIMEOUT_MS);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* I2C Receive data */
     status = HAL_I2C_Master_Receive(self->handle, MPU6500_I2C_ADDR, data, 1, MPU6500_I2C_TIMEOUT_MS);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -185,8 +185,8 @@ code_status_t MPU6500_ReadReg(MPU6500_driver_t *self, uint8_t reg, uint8_t *data
  * @param      data    : Buffer to store read data
  * @param      len     : Number of bytes to read
  * @return     code_status_t
- *              ACE_ERROR : Error    
- *              ACE_SUCCESS : Success
+ *              ROBO_ERROR : Error    
+ *              ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_ReadRegs(MPU6500_driver_t *self, uint8_t reg, uint8_t *data, uint16_t len)
@@ -197,16 +197,16 @@ code_status_t MPU6500_ReadRegs(MPU6500_driver_t *self, uint8_t reg, uint8_t *dat
     status = HAL_I2C_Master_Transmit(self->handle, MPU6500_I2C_ADDR, &reg, 1, MPU6500_I2C_TIMEOUT_MS);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Read data */
     status = HAL_I2C_Master_Receive(self->handle, MPU6500_I2C_ADDR, data, len, MPU6500_I2C_TIMEOUT_MS);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -216,8 +216,8 @@ code_status_t MPU6500_ReadRegs(MPU6500_driver_t *self, uint8_t reg, uint8_t *dat
  * @param      self     : Driver instance
  * @param      id       : Pointer to store WHO_AM_I value
  * @return     code_status_t
- *              ACE_ERROR : Error     
- *              ACE_SUCCESS : Success
+ *              ROBO_ERROR : Error     
+ *              ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_WhoAmI(MPU6500_driver_t *self, uint8_t *id)
@@ -232,8 +232,8 @@ code_status_t MPU6500_WhoAmI(MPU6500_driver_t *self, uint8_t *id)
  * @brief               Initialize MPU6500 sensor
  * @param      self     : Driver instance
  * @return     code_status_t
- *              ACE_ERROR : Error    
- *              ACE_SUCCESS : Success
+ *              ROBO_ERROR : Error    
+ *              ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_Init(MPU6500_driver_t *self)
@@ -253,14 +253,14 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
     TRACE_INFO("status = %d , who_am_i = 0x%x\n",status, who_am_i);
     if (status != HAL_OK || (who_am_i != MPU6500_WHO_AM_I_VAL && who_am_i != MPU6050_WHO_AM_I_VAL) )
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Reset device to ensure clean state */
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_PWR_MGMT_1, 0x80U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     HAL_Delay(100);
     
@@ -268,7 +268,7 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_PWR_MGMT_1, 0x01U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
     HAL_Delay(10);
 
@@ -276,38 +276,38 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_SMPLRT_DIV, 0x04U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Configure Gyro/Temp DLPF - DLPF_CFG = 2 (Bandwidth 92Hz, Delay 3.9ms) */
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_CONFIG, 0x03U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Configure Gyro full scale range: +/- 500 deg/s (FS_SEL = 1 -> 0x08) */
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_GYRO_CONFIG, 0x08U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Configure Accel full scale range: +/- 2g (AFS_SEL = 0 -> 0x00) */
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_ACCEL_CONFIG, 0x00U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Configure Accel DLPF - A_DLPF_CFG = 2 (Bandwidth 92Hz, Delay 3.8ms, ODR 1kHz) */
     status = (HAL_StatusTypeDef)MPU6500_WriteReg(self, MPU6500_ACCEL_CONFIG_2, 0x02U);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -318,8 +318,8 @@ code_status_t MPU6500_Init(MPU6500_driver_t *self)
  * @param      accel    : Array of 3 int16_t for accel X,Y,Z
  * @param      gyro     : Array of 3 int16_t for gyro X,Y,Z
  * @return     code_status_t
- *              ACE_ERROR : Error    
- *              ACE_SUCCESS : Success
+ *              ROBO_ERROR : Error    
+ *              ROBO_SUCCESS : Success
 ****************************************************************************************************************
 */
 code_status_t MPU6500_ReadRawData(MPU6500_driver_t *self, int16_t *accel, int16_t *gyro)
@@ -331,7 +331,7 @@ code_status_t MPU6500_ReadRawData(MPU6500_driver_t *self, int16_t *accel, int16_
     status = (HAL_StatusTypeDef)MPU6500_ReadRegs(self, MPU6500_ACCEL_XOUT_H_REG, buf, 14);
     if (status != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Parse accelerometer data (big-endian) */
@@ -346,7 +346,7 @@ code_status_t MPU6500_ReadRawData(MPU6500_driver_t *self, int16_t *accel, int16_
     gyro[1] = (int16_t)((buf[10] << 8) | buf[11]);  /* GYRO_YOUT */
     gyro[2] = (int16_t)((buf[12] << 8) | buf[13]);  /* GYRO_ZOUT */
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*

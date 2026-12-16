@@ -23,8 +23,8 @@ extern "C"
 
 typedef enum Code_Status_S
 {
-    ACE_SUCCESS = 0,
-    ACE_ERROR
+    ROBO_SUCCESS = 0,
+    ROBO_ERROR
 }code_status_t;
 
 #define DEBUG

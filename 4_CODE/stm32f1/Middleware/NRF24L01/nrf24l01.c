@@ -276,7 +276,7 @@ code_status_t NRF24L01_Init(void)
 
     if (HAL_SPI_Init(&s_hspi1) != HAL_OK)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
     /* Wait at least 100ms for Power-on reset (POR) */
@@ -319,12 +319,12 @@ code_status_t NRF24L01_Init(void)
     HAL_Delay(5);
 
     /* 13. Verify hardware connection */
-    if (NRF24L01_CheckConnection() != ACE_SUCCESS)
+    if (NRF24L01_CheckConnection() != ROBO_SUCCESS)
     {
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -347,9 +347,9 @@ code_status_t NRF24L01_CheckConnection(void)
 
     if (readback == 0x02U)
     {
-        return ACE_SUCCESS;
+        return ROBO_SUCCESS;
     }
-    return ACE_ERROR;
+    return ROBO_ERROR;
 }
 
 /*
@@ -711,7 +711,7 @@ uint8_t NRF24L01_GetDynamicPayloadSize(void)
 */
 code_status_t NRF24L01_Read(void *buf, uint8_t len)
 {
-    if (buf == NULL || len == 0U) return ACE_ERROR;
+    if (buf == NULL || len == 0U) return ROBO_ERROR;
 
     /* Read payload command */
     NRF24_CSN_LOW();
@@ -722,7 +722,7 @@ code_status_t NRF24L01_Read(void *buf, uint8_t len)
     /* Clear RX_DR flag */
     NRF24L01_WriteReg(NRF24_REG_STATUS, NRF24_STATUS_RX_DR);
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -754,7 +754,7 @@ void NRF24L01_StartWrite(const void *buf, uint8_t len)
 */
 code_status_t NRF24L01_Write(const void *buf, uint8_t len)
 {
-    if (buf == NULL || len == 0U) return ACE_ERROR;
+    if (buf == NULL || len == 0U) return ROBO_ERROR;
 
     bool was_listening = s_is_listening;
     if (was_listening)
@@ -786,7 +786,7 @@ code_status_t NRF24L01_Write(const void *buf, uint8_t len)
             /* TX Timeout */
             NRF24L01_FlushTx();
             if (was_listening) NRF24L01_StartListening();
-            return ACE_ERROR;
+            return ROBO_ERROR;
         }
     }
 
@@ -802,10 +802,10 @@ code_status_t NRF24L01_Write(const void *buf, uint8_t len)
     {
         /* Max retries reached, packet lost */
         NRF24L01_FlushTx();
-        return ACE_ERROR;
+        return ROBO_ERROR;
     }
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*
@@ -815,7 +815,7 @@ code_status_t NRF24L01_Write(const void *buf, uint8_t len)
 */
 code_status_t NRF24L01_WriteNoAck(const void *buf, uint8_t len)
 {
-    if (buf == NULL || len == 0U) return ACE_ERROR;
+    if (buf == NULL || len == 0U) return ROBO_ERROR;
     if (len > 32U) len = 32U;
 
     bool was_listening = s_is_listening;
@@ -853,7 +853,7 @@ code_status_t NRF24L01_WriteNoAck(const void *buf, uint8_t len)
         {
             NRF24L01_FlushTx();
             if (was_listening) NRF24L01_StartListening();
-            return ACE_ERROR;
+            return ROBO_ERROR;
         }
     }
 
@@ -864,7 +864,7 @@ code_status_t NRF24L01_WriteNoAck(const void *buf, uint8_t len)
         NRF24L01_StartListening();
     }
 
-    return ACE_SUCCESS;
+    return ROBO_SUCCESS;
 }
 
 /*

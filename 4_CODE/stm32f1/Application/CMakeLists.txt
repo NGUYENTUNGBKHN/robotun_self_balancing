@@ -4,7 +4,9 @@
 # --------------------------------------------------------------------------
 # Sources
 # --------------------------------------------------------------------------
-file(GLOB APP_C_SRC            "${CMAKE_CURRENT_SOURCE_DIR}/*.c")
+file(GLOB APP_C_SRC            "${CMAKE_CURRENT_SOURCE_DIR}/*.c"
+                               "${CMAKE_CURRENT_SOURCE_DIR}/com_task/*.c"
+                               "${CMAKE_CURRENT_SOURCE_DIR}/display_task/*.c")
 file(GLOB APP_ASM_S_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/*.S")   # uppercase .S (pre-processed)
 file(GLOB APP_ASM_s_SRC        "${CMAKE_CURRENT_SOURCE_DIR}/*.s")   # lowercase .s
 file(GLOB APP_MILD_C_SRC       "${CMAKE_SOURCE_DIR}/Middleware/Acc_Gyro/*.c"

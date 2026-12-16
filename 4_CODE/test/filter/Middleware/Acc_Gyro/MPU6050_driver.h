@@ -20,7 +20,7 @@ extern "C"
 **                                                   INCLUDES
 ***************************************************************************************************************/
 #include <stdint.h>
-#include "common.h"                                         /* code_status_t, ACE_SUCCESS, ACE_ERROR */
+#include "common.h"                                         /* code_status_t, ROBO_SUCCESS, ROBO_ERROR */
 
 /***************************************************************************************************************
 **                                            TYPE DEFINITIONS

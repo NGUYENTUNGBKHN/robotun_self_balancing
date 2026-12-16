@@ -47,7 +47,15 @@ USBD_HandleTypeDef hUsbDeviceFS;
  * -- Insert your variables declaration here --
  */
 /* USER CODE BEGIN 0 */
-
+/**
+ * @brief  Generic error handler.
+ */
+void Error_Handler(void)
+{
+    while (1)
+    {
+    }
+}
 /* USER CODE END 0 */
 
 /*

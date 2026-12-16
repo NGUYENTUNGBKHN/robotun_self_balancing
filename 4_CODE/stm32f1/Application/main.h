@@ -26,12 +26,15 @@ extern "C"
 #include "stm32f1xx_hal_conf.h"
 #include "stm32f1xx_hal.h"
 #include "MPU6500_driver.h"
+#include "debug_uart.h"
+#include "IMU.h"
+#include "encoder.h"
+#include "motor.h"
+#include "pid.h"
+#include "nrf24l01.h"
 /***************************************************************************************************************
 **                                            FUNCTION PROTOTYPES
 ***************************************************************************************************************/
-void led_init(void);
-void toggle_led(void);
-void Error_Handler(void);
 
 #ifdef __cplusplus
 }

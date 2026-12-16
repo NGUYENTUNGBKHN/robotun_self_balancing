@@ -34,14 +34,14 @@ extern "C"
 #define MOTOR_PORT                  GPIOA
 
 /* Left Motor (TIM2 CH1 & CH2) */
-#define MOTOR_LEFT_PIN_IN1          GPIO_PIN_0      /* TIM2_CH1 */
-#define MOTOR_LEFT_PIN_IN2          GPIO_PIN_1      /* TIM2_CH2 */
+#define MOTOR_LEFT_PIN_IN1          GPIO_PIN_0      /* TIM2_CH1  (+) */
+#define MOTOR_LEFT_PIN_IN2          GPIO_PIN_1      /* TIM2_CH2  (-) */
 #define MOTOR_LEFT_TIM_CHANNEL_1    TIM_CHANNEL_1
 #define MOTOR_LEFT_TIM_CHANNEL_2    TIM_CHANNEL_2
 
 /* Right Motor (TIM2 CH3 & CH4) */
-#define MOTOR_RIGHT_PIN_IN1         GPIO_PIN_2      /* TIM2_CH3 */
-#define MOTOR_RIGHT_PIN_IN2         GPIO_PIN_3      /* TIM2_CH4 */
+#define MOTOR_RIGHT_PIN_IN1         GPIO_PIN_2      /* TIM2_CH3 (+) */
+#define MOTOR_RIGHT_PIN_IN2         GPIO_PIN_3      /* TIM2_CH4 (-) */
 #define MOTOR_RIGHT_TIM_CHANNEL_1   TIM_CHANNEL_3
 #define MOTOR_RIGHT_TIM_CHANNEL_2   TIM_CHANNEL_4
 
