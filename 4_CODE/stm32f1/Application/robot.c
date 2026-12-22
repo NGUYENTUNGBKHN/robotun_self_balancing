@@ -116,7 +116,6 @@ static TIM_HandleTypeDef htim4;
 **                                        INTERNAL VARIABLE DEFINITIONS
 ***************************************************************************************************************/
 /* IMU & Control instances */
-static MPU6500_driver_t *mpu = NULL;
 static imu_sensor_t      imu;
 
 /* NRF24L01 remote control state */
@@ -184,6 +183,7 @@ static void Balance_ResetControl(void)
  */
 code_status_t Robot_Setup(void)
 {
+    code_status_t res = 0;
     /* 1. Initialize Dual Motor Driver (Left: PA0/PA1, Right: PA2/PA3 - TIM2 PWM) */
     Motor_Init();
     Motor_Stop();
@@ -193,24 +193,8 @@ code_status_t Robot_Setup(void)
     Encoder_Init();
     TRACE_INFO("Dual Encoders (Left PB0/PB1, Right PB10/PB11) initialized.\n");
 
-    /* 3. Initialize MPU6500 */
-    TRACE_INFO("Initializing MPU6500...\n");
-    mpu = MPU6500_driver_create();
-    if (mpu == NULL)
-    {
-        TRACE_INFO("Failed to create MPU6500 driver!\n");
-        return ROBO_ERROR;
-    }
-
-    if (mpu->init(mpu) != ROBO_SUCCESS)
-    {
-        TRACE_INFO("MPU6500 init failed!\n");
-        return ROBO_ERROR;
-    }
-    TRACE_INFO("MPU6500 initialized successfully.\n");
-
     /* 4. Initialize IMU container with filters */
-    IMU_Init(&imu, mpu);
+    IMU_Init(&imu);
 
     /* 5. Calibrate sensors: Keep robot stationary on flat surface! */
     TRACE_INFO("Calibrating IMU (keep stationary)...\n");
@@ -304,7 +288,7 @@ void TIM4_IRQHandler(void)
         /* 200Hz IMU update & filter calculation */
         if (imu.is_calibrated)
         {
-            IMU_Update(&imu, CONTROL_LOOP_DT_SEC);
+            IMU_Update(&imu);
             Encoder_Update(CONTROL_LOOP_DT_SEC);
 
             float pitch     = imu.kalman_pitch;

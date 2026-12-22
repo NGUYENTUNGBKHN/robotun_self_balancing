@@ -1,23 +1,35 @@
 /*
 ****************************************************************************************************************
  * @file       IMU.c
- * @brief      Complementary and Kalman Filter implementation for MPU6500
+ * @brief      Complementary and Kalman Filter implementation for MPU6050
  * @date       2026/10/29
  * @author     [Gentantun] (nguyenthanhtung8196@gmail.com)
  * @details    Provides attitude estimation (Roll & Pitch) using both Complementary and Kalman algorithms
  * @copyright  Copyright (c) 2026 RoboTun
 ****************************************************************************************************************
 */
-
 /***************************************************************************************************************
 **                                                   INCLUDES
 ***************************************************************************************************************/
+
 #include <math.h>
 #include "common.h"
 #include <string.h>
 #include "IMU.h"
 #include "stm32f1xx_hal.h"
 #include "tx_api.h"
+#include "inv_mpu.h"
+#include "inv_mpu_dmp_motion_driver.h"
+#include "inv_port.h"
+/***************************************************************************************************************
+**                                         EXTERNAL FUNCTION PROTOTYPES
+***************************************************************************************************************/
+
+
+/***************************************************************************************************************
+**                                        EXTERNAL VARIABLE DECLARATIONS
+***************************************************************************************************************/
+
 
 /***************************************************************************************************************
 **                                          INTERNAL MACRO DEFINITIONS
@@ -33,6 +45,25 @@
 #define KALMAN_Q_ANGLE_DEFAULT          (0.001f)
 #define KALMAN_Q_BIAS_DEFAULT           (0.003f)
 #define KALMAN_R_MEASURE_DEFAULT        (0.03f)
+
+/***************************************************************************************************************
+**                                         COMMON VARIABLE DEFINITIONS
+***************************************************************************************************************/
+
+
+/***************************************************************************************************************
+**                                        INTERNAL VARIABLE DEFINITIONS
+***************************************************************************************************************/
+static MPU6050_driver_t *mpu;
+
+/***************************************************************************************************************
+**                                         INTERNAL FUNCTION PROTOTYPES
+***************************************************************************************************************/
+
+
+/***************************************************************************************************************
+**                                             FUNCTION DEFINITIONS
+***************************************************************************************************************/
 
 /***************************************************************************************************************
 **                                        KALMAN FILTER IMPLEMENTATION
@@ -187,124 +218,146 @@ float Complementary_Update(complementary_filter_t *cf, float new_angle, float ne
 ***************************************************************************************************************/
 
 /**
- * @brief  Initialize IMU container, filters, and hook to MPU6500 driver
- * @param  imu: Pointer to imu_sensor_t instance
- * @param  driver: Pointer to MPU6500 driver instance
+ * @brief  Initialize I2C, sensor, DMP and filters
+ * @note   Call from a thread. Replaces the separate driver->init() call.
  */
-void IMU_Init(imu_sensor_t *imu, MPU6500_driver_t *driver)
+code_status_t IMU_Init(imu_sensor_t *imu)
 {
-    if (imu == NULL)
+    mpu = MPU6050_driver_create();
+    if (mpu == NULL)
     {
-        return;
+        TRACE_INFO("Failed to create MPU6500 driver!\n");
+        return ROBO_ERROR;
+    }
+    if (imu == NULL || mpu == NULL)
+    {
+        return ROBO_ERROR;
     }
 
     memset(imu, 0, sizeof(imu_sensor_t));
-    imu->driver = driver;
+    imu->driver = mpu;
 
-    /* Initialize filters with proven default parameters */
     Complementary_Init(&imu->cf_roll, COMPLEMENTARY_ALPHA_DEFAULT);
     Complementary_Init(&imu->cf_pitch, COMPLEMENTARY_ALPHA_DEFAULT);
 
     Kalman_Init(&imu->kf_roll, KALMAN_Q_ANGLE_DEFAULT, KALMAN_Q_BIAS_DEFAULT, KALMAN_R_MEASURE_DEFAULT);
     Kalman_Init(&imu->kf_pitch, KALMAN_Q_ANGLE_DEFAULT, KALMAN_Q_BIAS_DEFAULT, KALMAN_R_MEASURE_DEFAULT);
+
+    return (inv_port_init(mpu, IMU_DMP_RATE_HZ) == 0) ? ROBO_SUCCESS : ROBO_ERROR;
 }
 
 /**
- * @brief  Calibrate zero-rate offset for Gyroscope and Accelerometer
- * @note   Robot MUST BE stationary on a level surface during calibration!
- * @param  imu: Pointer to imu_sensor_t instance
- * @param  sample_count: Number of samples to average (recommended: 500 - 1000)
+ * @brief  Drain the DMP FIFO and update angles and filters
+ * @return true if at least one packet was processed
+ */
+bool IMU_Update(imu_sensor_t *imu)
+{
+    if (imu == NULL || imu->driver == NULL)
+    {
+        return false;
+    }
+
+    const float dt = 1.0f / (float)IMU_DMP_RATE_HZ;
+    short gyro[3], accel[3], sensors;
+    long quat[4];
+    unsigned long timestamp;
+    unsigned char more = 0U;
+    bool updated = false;
+    uint32_t count = 0U;
+
+    do
+    {
+        if (dmp_read_fifo(gyro, accel, quat, &timestamp, &sensors, &more) != 0)
+        {
+            break;    /* FIFO empty, overflow or I2C error */
+        }
+
+        float q0 = (float)quat[0] / QUAT_SCALE_Q30;
+        float q1 = (float)quat[1] / QUAT_SCALE_Q30;
+        float q2 = (float)quat[2] / QUAT_SCALE_Q30;
+        float q3 = (float)quat[3] / QUAT_SCALE_Q30;
+
+        float sin_pitch = 2.0f * (q0 * q2 - q3 * q1);
+        if (sin_pitch > 1.0f)  { sin_pitch = 1.0f; }
+        if (sin_pitch < -1.0f) { sin_pitch = -1.0f; }
+
+        imu->dmp_roll  = atan2f(2.0f * (q0 * q1 + q2 * q3), 1.0f - 2.0f * (q1 * q1 + q2 * q2)) * RAD_TO_DEG
+                         - imu->roll_offset;
+        imu->dmp_pitch = asinf(sin_pitch) * RAD_TO_DEG - imu->pitch_offset;
+        imu->dmp_yaw   = atan2f(2.0f * (q0 * q3 + q1 * q2), 1.0f - 2.0f * (q2 * q2 + q3 * q3)) * RAD_TO_DEG;
+
+        imu->ax = (float)accel[0] / ACCEL_SCALE_FACTOR_2G;
+        imu->ay = (float)accel[1] / ACCEL_SCALE_FACTOR_2G;
+        imu->az = (float)accel[2] / ACCEL_SCALE_FACTOR_2G;
+
+        imu->gx = (float)gyro[0] / GYRO_SCALE_FACTOR_2000DPS;
+        imu->gy = (float)gyro[1] / GYRO_SCALE_FACTOR_2000DPS;
+        imu->gz = (float)gyro[2] / GYRO_SCALE_FACTOR_2000DPS;
+
+        /* Own filters, kept for comparison with the DMP */
+        imu->accel_roll  = atan2f(imu->ay, imu->az) * RAD_TO_DEG - imu->roll_offset;
+        imu->accel_pitch = atan2f(-imu->ax, sqrtf(imu->ay * imu->ay + imu->az * imu->az)) * RAD_TO_DEG
+                           - imu->pitch_offset;
+
+        imu->comp_roll  = Complementary_Update(&imu->cf_roll, imu->accel_roll, imu->gx, dt);
+        imu->comp_pitch = Complementary_Update(&imu->cf_pitch, imu->accel_pitch, imu->gy, dt);
+
+        imu->kalman_roll  = Kalman_Update(&imu->kf_roll, imu->accel_roll, imu->gx, dt);
+        imu->kalman_pitch = Kalman_Update(&imu->kf_pitch, imu->accel_pitch, imu->gy, dt);
+
+        updated = true;
+    } while (more > 0U && ++count < 40U);
+
+    return updated;
+}
+
+/**
+ * @brief  Set the current attitude as zero (roll & pitch)
+ * @note   Keep the robot still at its reference position. Takes about 8 s plus sampling.
+ *         The DMP calibrates the gyro bias during the still period.
  */
 void IMU_Calibrate(imu_sensor_t *imu, uint16_t sample_count)
 {
-    if (imu == NULL || imu->driver == NULL || sample_count == 0)
+    if (imu == NULL || imu->driver == NULL || sample_count == 0U)
     {
         return;
     }
 
-    int16_t raw_accel[3];
-    int16_t raw_gyro[3];
-    int64_t sum_ax = 0, sum_ay = 0, sum_az = 0;
-    int64_t sum_gx = 0, sum_gy = 0, sum_gz = 0;
+    tx_thread_sleep(8U * TX_TIMER_TICKS_PER_SECOND);
+    (void)mpu_reset_fifo();
 
-    for (uint16_t i = 0; i < sample_count; i++)
+    imu->roll_offset  = 0.0f;
+    imu->pitch_offset = 0.0f;
+
+    float sum_roll = 0.0f, sum_pitch = 0.0f;
+    uint16_t n = 0U;
+
+    for (uint32_t tries = 0U; n < sample_count && tries < 2U * (uint32_t)sample_count; tries++)
     {
-        if (imu->driver->readRawData(imu->driver, raw_accel, raw_gyro) == ROBO_SUCCESS)
-        {
-            sum_ax += raw_accel[0];
-            sum_ay += raw_accel[1];
-            sum_az += raw_accel[2];
-
-            sum_gx += raw_gyro[0];
-            sum_gy += raw_gyro[1];
-            sum_gz += raw_gyro[2];
-        }
         tx_thread_sleep(1U);
+        if (IMU_Update(imu))
+        {
+            sum_roll  += imu->dmp_roll;
+            sum_pitch += imu->dmp_pitch;
+            n++;
+        }
     }
 
-    /* Gyro offsets (should be zero when stationary) */
-    imu->gyro_offset[0] = (int32_t)(sum_gx / sample_count);
-    imu->gyro_offset[1] = (int32_t)(sum_gy / sample_count);
-    imu->gyro_offset[2] = (int32_t)(sum_gz / sample_count);
+    if (n == 0U)
+    {
+        return;
+    }
 
-    /* Accel offsets: assuming Z-axis is pointing UP against gravity (+1g = 16384 LSB) */
-    imu->accel_offset[0] = (int32_t)(sum_ax / sample_count);
-    imu->accel_offset[1] = (int32_t)(sum_ay / sample_count);
-    imu->accel_offset[2] = (int32_t)((sum_az / sample_count) - (int32_t)ACCEL_SCALE_FACTOR_2G);
+    imu->roll_offset  = sum_roll / (float)n;
+    imu->pitch_offset = sum_pitch / (float)n;
+
+    /* Restart filters from zero */
+    imu->cf_roll.angle = imu->cf_pitch.angle = 0.0f;
+    imu->kf_roll.angle = imu->kf_pitch.angle = 0.0f;
 
     imu->is_calibrated = true;
 }
 
-/**
- * @brief  Read latest IMU data, apply calibration, and update both filters
- * @param  imu: Pointer to imu_sensor_t instance
- * @param  dt: Time interval in seconds (e.g., 0.005f for 200Hz loop)
- */
-void IMU_Update(imu_sensor_t *imu, float dt)
-{
-    if (imu == NULL || imu->driver == NULL || dt <= 0.0f)
-    {
-        return;
-    }
-
-    int16_t raw_accel[3];
-    int16_t raw_gyro[3];
-
-    if (imu->driver->readRawData(imu->driver, raw_accel, raw_gyro) != ROBO_SUCCESS)
-    {
-        return;
-    }
-
-    /* 1. Apply calibration offsets */
-    int32_t cal_ax = raw_accel[0] - imu->accel_offset[0];
-    int32_t cal_ay = raw_accel[1] - imu->accel_offset[1];
-    int32_t cal_az = raw_accel[2] - imu->accel_offset[2];
-
-    int32_t cal_gx = raw_gyro[0] - imu->gyro_offset[0];
-    int32_t cal_gy = raw_gyro[1] - imu->gyro_offset[1];
-    int32_t cal_gz = raw_gyro[2] - imu->gyro_offset[2];
-
-    /* 2. Convert to physical units: g and deg/s */
-    imu->ax = (float)cal_ax / ACCEL_SCALE_FACTOR_2G;
-    imu->ay = (float)cal_ay / ACCEL_SCALE_FACTOR_2G;
-    imu->az = (float)cal_az / ACCEL_SCALE_FACTOR_2G;
-
-    imu->gx = (float)cal_gx / GYRO_SCALE_FACTOR_500DPS;
-    imu->gy = (float)cal_gy / GYRO_SCALE_FACTOR_500DPS;
-    imu->gz = (float)cal_gz / GYRO_SCALE_FACTOR_500DPS;
-
-    /* 3. Calculate pitch and roll angles from Accelerometer (degrees)
-     * Roll  = atan2(ay, az)
-     * Pitch = atan2(-ax, sqrt(ay^2 + az^2))
-     */
-    imu->accel_roll  = atan2f(imu->ay, imu->az) * RAD_TO_DEG;
-    imu->accel_pitch = atan2f(-imu->ax, sqrtf(imu->ay * imu->ay + imu->az * imu->az)) * RAD_TO_DEG;
-
-    /* 4. Update Complementary Filter */
-    imu->comp_roll  = Complementary_Update(&imu->cf_roll, imu->accel_roll, imu->gx, dt);
-    imu->comp_pitch = Complementary_Update(&imu->cf_pitch, imu->accel_pitch, imu->gy, dt);
-
-    /* 5. Update Kalman Filter */
-    imu->kalman_roll  = Kalman_Update(&imu->kf_roll, imu->accel_roll, imu->gx, dt);
-    imu->kalman_pitch = Kalman_Update(&imu->kf_pitch, imu->accel_pitch, imu->gy, dt);
-}
+/***************************************************************************************************************
+**                                                End of file
+***************************************************************************************************************/

@@ -1,7 +1,7 @@
 /*
 ****************************************************************************************************************
  * @file       IMU.h
- * @brief      Complementary and Kalman Filter interface for MPU6500
+ * @brief      Complementary and Kalman Filter interface for MPU6050
  * @date       2026/10/29
  * @author     [Gentantun] (nguyenthanhtung8196@gmail.com)
  * @details    Calculates Roll/Pitch angles using Complementary & Kalman filters
@@ -21,17 +21,20 @@ extern "C"
 ***************************************************************************************************************/
 #include <stdint.h>
 #include <stdbool.h>
-#include "MPU6500_driver.h"
+#include "MPU6050_driver.h"
 
 /***************************************************************************************************************
 **                                            MACROS & CONSTANTS
 ***************************************************************************************************************/
-/* Scale factors based on MPU6500 configuration:
+/* Scale factors based on MPU6050 configuration:
  * ACCEL: +/- 2g  -> 16384 LSB/g
- * GYRO : +/- 500 deg/s -> 65.5 LSB/(deg/s)
+ * GYRO : +/- 2000 deg/s -> 16.4 LSB/(deg/s) (required by the DMP)
  */
 #define ACCEL_SCALE_FACTOR_2G       (16384.0f)
-#define GYRO_SCALE_FACTOR_500DPS    (65.5f)
+#define GYRO_SCALE_FACTOR_2000DPS   (16.4f)
+#define QUAT_SCALE_Q30              (1073741824.0f)
+
+#define IMU_DMP_RATE_HZ             (200U)
 
 #define RAD_TO_DEG                  (57.29577951308232f)
 
@@ -69,9 +72,9 @@ typedef struct
  */
 typedef struct
 {
-    /* Calibration offsets */
-    int32_t accel_offset[3];
-    int32_t gyro_offset[3];
+    /* Mounting offsets (deg), measured by IMU_Calibrate */
+    float roll_offset;
+    float pitch_offset;
     bool    is_calibrated;
 
     /* Scaled accelerometer (g) & gyro (deg/s) */
@@ -81,6 +84,11 @@ typedef struct
     /* Accelerometer calculated angles (deg) */
     float accel_roll;
     float accel_pitch;
+
+    /* DMP outputs (deg). Yaw drifts: no magnetometer */
+    float dmp_roll;
+    float dmp_pitch;
+    float dmp_yaw;
 
     /* Filter outputs for Roll */
     float comp_roll;
@@ -97,7 +105,7 @@ typedef struct
     kalman_filter_t        kf_pitch;
 
     /* Driver handle */
-    MPU6500_driver_t *driver;
+    MPU6050_driver_t *driver;
 } imu_sensor_t;
 
 /***************************************************************************************************************
@@ -113,9 +121,9 @@ void Complementary_Init(complementary_filter_t *cf, float alpha);
 float Complementary_Update(complementary_filter_t *cf, float new_angle, float new_rate, float dt);
 
 /* IMU High-level Management functions */
-void IMU_Init(imu_sensor_t *imu, MPU6500_driver_t *driver);
+code_status_t IMU_Init(imu_sensor_t *imu, MPU6050_driver_t *driver);
 void IMU_Calibrate(imu_sensor_t *imu, uint16_t sample_count);
-void IMU_Update(imu_sensor_t *imu, float dt);
+bool IMU_Update(imu_sensor_t *imu);    /* true if new data */
 
 #ifdef __cplusplus
 }

@@ -184,7 +184,7 @@ code_status_t MPU6050_Init(MPU6050_driver_t *self)
     {
         return ROBO_ERROR;
     }
-    TRACE_INFO("who_am_i = %x\n", who_am_i);
+
     if ((who_am_i != MPU6050_WHO_AM_I_VAL) && (who_am_i != MPU6050_WHO_AM_I_VAL_FAKE))
     {
         return ROBO_ERROR;
