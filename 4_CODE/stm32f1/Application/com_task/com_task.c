@@ -79,6 +79,8 @@ void com_task(ULONG thread_input)
 
     while (1)
     {
+        
+
         /* code */
         tx_thread_sleep(10);
     }

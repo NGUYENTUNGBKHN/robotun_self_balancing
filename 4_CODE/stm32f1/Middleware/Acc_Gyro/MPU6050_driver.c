@@ -189,7 +189,6 @@ code_status_t MPU6050_Init(MPU6050_driver_t *self)
     {
         return ROBO_ERROR;
     }
-    TRACE_INFO("pass\n");
     /* Reset device to ensure clean state (reset value of PWR_MGMT_1 = sleep) */
     if (MPU6050_WriteReg(self, MPU6050_PWR_MGMT_1, MPU6050_PWR1_DEVICE_RESET) != ROBO_SUCCESS)
     {
