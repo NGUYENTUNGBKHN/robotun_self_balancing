@@ -41,6 +41,25 @@ typedef enum Code_Status_S
 #define ERROR(__format__, ...)
 #endif //  DEBUG
 
+/* Main task communcation  */
+#define MAIN_ID             0x0100
+enum DISPLAY
+{
+    DISPLAY_CALIBRATION = 0x01,
+};
+
+#define MAIN_TO_DISPLAY_CALIBRATION        ((MAIN_ID) | (DISPLAY_CALIBRATION))
+
+/* Com task communication */
+#define COM_ID              0x0200
+enum COM
+{
+    COM_GET_SENSOR_STATUS = 0x01,
+    CON_SET_SENSOR_STATUS,
+    COM_READ_DATA_SELF_FILTER,
+};
+
+
 #ifdef __cplusplus
 }
 #endif

@@ -16,7 +16,11 @@ extern "C"
 {
 #endif
 
+#include "stdint.h"
+#include "tx_api.h"
+
 /* CODE */
+void main_send_mess(TX_QUEUE dest, uint16_t mess_id);
 
 #ifdef __cplusplus
 }

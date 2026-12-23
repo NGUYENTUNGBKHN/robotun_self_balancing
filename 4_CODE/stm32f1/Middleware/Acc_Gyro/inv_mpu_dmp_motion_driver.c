@@ -12,7 +12,7 @@
 #include "sys.h"
 
 
-#define  MOTION_DRIVER_TARGET_MSP430
+#define  MOTION_DRIVER_TARGET_STM32
 /* The following functions must be defined for this platform:
  * i2c_write(unsigned char slave_addr, unsigned char reg_addr,
  *      unsigned char length, unsigned char const *data)
@@ -21,7 +21,7 @@
  * delay_ms(unsigned long num_ms)
  * get_ms(unsigned long *count)
  */
-#if defined MOTION_DRIVER_TARGET_MSP430
+#if defined MOTION_DRIVER_TARGET_STM32
 //#include "msp430.h"
 //#include "msp430_clock.h"
 #define delay_ms    delay_ms

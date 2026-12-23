@@ -27,9 +27,9 @@
  * min(int a, int b)
  */
 #define MPU6050
-#define MOTION_DRIVER_TARGET_MSP430
+#define MOTION_DRIVER_TARGET_STM32
 
-#if defined MOTION_DRIVER_TARGET_MSP430
+#if defined MOTION_DRIVER_TARGET_STM32
 /*#include "msp430.h"
 #include "msp430_i2c.h"
 #include "msp430_clock.h"

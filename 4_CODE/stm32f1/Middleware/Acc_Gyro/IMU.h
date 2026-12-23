@@ -121,7 +121,7 @@ void Complementary_Init(complementary_filter_t *cf, float alpha);
 float Complementary_Update(complementary_filter_t *cf, float new_angle, float new_rate, float dt);
 
 /* IMU High-level Management functions */
-code_status_t IMU_Init(imu_sensor_t *imu, MPU6050_driver_t *driver);
+code_status_t IMU_Init(imu_sensor_t *imu);
 void IMU_Calibrate(imu_sensor_t *imu, uint16_t sample_count);
 bool IMU_Update(imu_sensor_t *imu);    /* true if new data */
 

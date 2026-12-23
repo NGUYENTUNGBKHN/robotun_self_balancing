@@ -63,6 +63,18 @@ void main_task(ULONG thread_input)
     TRACE_INFO("End Main task.\n");
 }
 
+
+void main_send_mess(TX_QUEUE dest, uint16_t mess_id)
+{
+    ULONG display_message = DISPLAY_CALIBRATION;
+    UINT queue_status = tx_queue_send(&DISPLAY_QUEUE, &display_message, TX_NO_WAIT);
+
+    if (queue_status != TX_SUCCESS)
+    {
+        TRACE_INFO("Failed to send display calibration message.\n");
+    }
+}
+
 /***************************************************************************************************************
 **                                                End of file
 ***************************************************************************************************************/

@@ -31,7 +31,6 @@ extern "C"
 
 #define QUEUE_SIZE      256
 
-#define DISPLAY_CALIBRATION 0x01
 
 extern TX_QUEUE    MAIN_QUEUE;
 extern TX_QUEUE    COM_QUEUE;

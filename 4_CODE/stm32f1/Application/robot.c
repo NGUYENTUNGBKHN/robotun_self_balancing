@@ -184,65 +184,70 @@ static void Balance_ResetControl(void)
 code_status_t Robot_Setup(void)
 {
     code_status_t res = 0;
-    /* 1. Initialize Dual Motor Driver (Left: PA0/PA1, Right: PA2/PA3 - TIM2 PWM) */
-    Motor_Init();
-    Motor_Stop();
-    TRACE_INFO("Dual Motor driver initialized.\n");
 
-    /* 2. Initialize Dual Encoders (Left: PB0/PB1, Right: PB10/PB11) */
-    Encoder_Init();
-    TRACE_INFO("Dual Encoders (Left PB0/PB1, Right PB10/PB11) initialized.\n");
-
-    /* 4. Initialize IMU container with filters */
+    /* 1. Initialize IMU */
     IMU_Init(&imu);
 
-    /* 5. Calibrate sensors: Keep robot stationary on flat surface! */
-    TRACE_INFO("Calibrating IMU (keep stationary)...\n");
     IMU_Calibrate(&imu, 500);
-    TRACE_INFO("IMU Calibration done. Ready!\n");
-    {
-        ULONG display_message = DISPLAY_CALIBRATION;
-        UINT queue_status = tx_queue_send(&DISPLAY_QUEUE, &display_message, TX_NO_WAIT);
+    // /* 1. Initialize Dual Motor Driver (Left: PA0/PA1, Right: PA2/PA3 - TIM2 PWM) */
+    // Motor_Init();
+    // Motor_Stop();
+    // TRACE_INFO("Dual Motor driver initialized.\n");
 
-        if (queue_status != TX_SUCCESS)
-        {
-            TRACE_INFO("Failed to send display calibration message.\n");
-        }
-    }
+    // /* 2. Initialize Dual Encoders (Left: PB0/PB1, Right: PB10/PB11) */
+    // Encoder_Init();
+    // TRACE_INFO("Dual Encoders (Left PB0/PB1, Right PB10/PB11) initialized.\n");
 
-    /* 6. Initialize PID controllers (output limits come from the macros above) */
-    PID_Init(&pid_balance,  PID_BALANCE_KP,  PID_BALANCE_KI,  PID_BALANCE_KD,
-             0.0f,  -PID_OUTPUT_LIMIT,          PID_OUTPUT_LIMIT);
-    PID_Init(&pid_velocity, PID_VELOCITY_KP, PID_VELOCITY_KI, PID_VELOCITY_KD,
-             5.0f,  -TARGET_PITCH_LIMIT_DEG,    TARGET_PITCH_LIMIT_DEG);
-    PID_Init(&pid_position, PID_POSITION_KP, PID_POSITION_KI, PID_POSITION_KD,
-             10.0f, -TARGET_VELOCITY_LIMIT_RPM, TARGET_VELOCITY_LIMIT_RPM);
+    // /* 4. Initialize IMU container with filters */
+    // IMU_Init(&imu);
 
-    /* 7. Initialize NRF24L01+ 2.4GHz Transceiver */
-    TRACE_INFO("Initializing NRF24L01+ (SPI1: PA4..PA7, CE: PB8, IRQ: PB9)...\n");
-    if (NRF24L01_Init() == ROBO_SUCCESS)
-    {
-        NRF24L01_SetRFChannel(76);
-        NRF24L01_SetDataRate(NRF24_DATARATE_1MBPS);
-        NRF24L01_SetTxPower(NRF24_TXPOWER_MAX_0DBM);
-        NRF24L01_EnableDynamicPayloads(true);
-        NRF24L01_SetPayloadSize(sizeof(nrf_remote_cmd_t));
-        NRF24L01_OpenReadingPipe(NRF24_PIPE_1, s_nrf_pipe_addr);
-        NRF24L01_OpenWritingPipe(s_nrf_pipe_addr);
-        NRF24L01_StartListening();
-        TRACE_INFO("NRF24L01+ initialized and listening on channel 76.\n");
-    }
-    else
-    {
-        TRACE_INFO("NRF24L01+ init failed or module not responding!\n");
-    }
+    // /* 5. Calibrate sensors: Keep robot stationary on flat surface! */
+    // TRACE_INFO("Calibrating IMU (keep stationary)...\n");
+    // IMU_Calibrate(&imu, 500);
+    // TRACE_INFO("IMU Calibration done. Ready!\n");
+    // {
+    //     ULONG display_message = DISPLAY_CALIBRATION;
+    //     UINT queue_status = tx_queue_send(&DISPLAY_QUEUE, &display_message, TX_NO_WAIT);
 
-    /* 8. Initialize TIM4 for 200Hz control loop */
-    Robot_Timer4_Init();
+    //     if (queue_status != TX_SUCCESS)
+    //     {
+    //         TRACE_INFO("Failed to send display calibration message.\n");
+    //     }
+    // }
 
-    /* Start TIM4 Base Interrupt */
-    HAL_TIM_Base_Start_IT(&htim4);
-    TRACE_INFO("Balancing timer TIM4 (200Hz) started. Hold robot upright to arm.\n");
+    // /* 6. Initialize PID controllers (output limits come from the macros above) */
+    // PID_Init(&pid_balance,  PID_BALANCE_KP,  PID_BALANCE_KI,  PID_BALANCE_KD,
+    //          0.0f,  -PID_OUTPUT_LIMIT,          PID_OUTPUT_LIMIT);
+    // PID_Init(&pid_velocity, PID_VELOCITY_KP, PID_VELOCITY_KI, PID_VELOCITY_KD,
+    //          5.0f,  -TARGET_PITCH_LIMIT_DEG,    TARGET_PITCH_LIMIT_DEG);
+    // PID_Init(&pid_position, PID_POSITION_KP, PID_POSITION_KI, PID_POSITION_KD,
+    //          10.0f, -TARGET_VELOCITY_LIMIT_RPM, TARGET_VELOCITY_LIMIT_RPM);
+
+    // /* 7. Initialize NRF24L01+ 2.4GHz Transceiver */
+    // TRACE_INFO("Initializing NRF24L01+ (SPI1: PA4..PA7, CE: PB8, IRQ: PB9)...\n");
+    // if (NRF24L01_Init() == ROBO_SUCCESS)
+    // {
+    //     NRF24L01_SetRFChannel(76);
+    //     NRF24L01_SetDataRate(NRF24_DATARATE_1MBPS);
+    //     NRF24L01_SetTxPower(NRF24_TXPOWER_MAX_0DBM);
+    //     NRF24L01_EnableDynamicPayloads(true);
+    //     NRF24L01_SetPayloadSize(sizeof(nrf_remote_cmd_t));
+    //     NRF24L01_OpenReadingPipe(NRF24_PIPE_1, s_nrf_pipe_addr);
+    //     NRF24L01_OpenWritingPipe(s_nrf_pipe_addr);
+    //     NRF24L01_StartListening();
+    //     TRACE_INFO("NRF24L01+ initialized and listening on channel 76.\n");
+    // }
+    // else
+    // {
+    //     TRACE_INFO("NRF24L01+ init failed or module not responding!\n");
+    // }
+
+    // /* 8. Initialize TIM4 for 200Hz control loop */
+    // Robot_Timer4_Init();
+
+    // /* Start TIM4 Base Interrupt */
+    // HAL_TIM_Base_Start_IT(&htim4);
+    // TRACE_INFO("Balancing timer TIM4 (200Hz) started. Hold robot upright to arm.\n");
 
     return ROBO_SUCCESS;
 }
